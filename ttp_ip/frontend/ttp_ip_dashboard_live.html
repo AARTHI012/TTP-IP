@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TTP-IP — Live (Model-Backed)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#10161f; --panel-2:#0d1219; --border:#1e2733;
+    --text:#e4e9f0; --muted:#7c8a9e;
+    --blue:#4c8dff; --cyan:#35d0ba; --amber:#f2a93b; --red:#ff5c5c;
+    --display:'Space Grotesk',sans-serif; --body:'Inter',sans-serif; --mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--body);}
+  .app{max-width:1440px;margin:0 auto;padding:20px 24px 60px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 4px 20px;border-bottom:1px solid var(--border);margin-bottom:22px;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--blue),var(--cyan));display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:15px;color:#04101a;flex-shrink:0;}
+  .brand-text h1{font-family:var(--display);font-size:17px;margin:0;font-weight:700;}
+  .brand-text p{margin:0;font-size:11.5px;color:var(--muted);}
+  .top-right{display:flex;align-items:center;gap:18px;font-family:var(--mono);font-size:12px;color:var(--muted);}
+  .pill{display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--border);padding:6px 12px;border-radius:20px;}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:pulse 1.6s infinite;}
+  .dot.off{background:var(--red);box-shadow:0 0 8px var(--red);}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .apibar{display:flex;align-items:center;gap:8px;margin-bottom:16px;font-size:11.5px;color:var(--muted);font-family:var(--mono);}
+  .apibar input{background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;font-family:var(--mono);font-size:11.5px;width:260px;}
+  .apibar button{background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;cursor:pointer;font-family:var(--body);font-size:11.5px;}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+  .kpi{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;position:relative;overflow:hidden;}
+  .kpi::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--accent,var(--blue));}
+  .kpi .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;}
+  .kpi .value{font-family:var(--display);font-size:26px;font-weight:700;}
+  .kpi .sub{font-size:11.5px;color:var(--muted);margin-top:4px;font-family:var(--mono);}
+  .grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;}
+  .col{display:flex;flex-direction:column;gap:16px;}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 18px 16px;}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .panel-head h2{font-family:var(--display);font-size:14.5px;margin:0;font-weight:600;}
+  .panel-head .tag{font-size:10.5px;color:var(--muted);font-family:var(--mono);border:1px solid var(--border);padding:3px 8px;border-radius:6px;}
+  .chart-wrap{height:230px;position:relative;}
+  .twin-legend{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-top:10px;flex-wrap:wrap;}
+  .twin-legend span{display:inline-flex;align-items:center;gap:6px;}
+  .swatch{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  .node-label{fill:var(--text);font-family:var(--mono);font-size:11px;}
+  .node-sub{fill:var(--muted);font-family:var(--mono);font-size:9.5px;}
+  .eq-row{display:grid;grid-template-columns:110px 1fr 56px;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);}
+  .eq-row:last-child{border-bottom:none;}
+  .eq-name{font-size:12.5px;font-weight:500;}
+  .eq-name small{display:block;color:var(--muted);font-size:10px;font-weight:400;margin-top:1px;}
+  .bar-track{height:8px;border-radius:5px;background:#1a222e;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:5px;transition:width .6s ease;}
+  .eq-rul{text-align:right;font-family:var(--mono);font-size:11.5px;color:var(--muted);}
+  .opt-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
+  .opt-row .k{font-size:11.5px;color:var(--muted);}
+  .opt-row .v{font-family:var(--mono);font-size:13px;}
+  .slider-block{margin:14px 0 10px;}
+  .slider-block label{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:6px;}
+  input[type=range]{width:100%;accent-color:var(--blue);}
+  .reason-box{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.55;margin-top:10px;}
+  .reason-box b{color:var(--cyan);}
+  .alarm{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px;}
+  .alarm:last-child{border-bottom:none;}
+  .alarm .sev{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0;}
+  .alarm .time{color:var(--muted);font-family:var(--mono);font-size:10.5px;}
+  .alarm .cause{color:var(--muted);font-size:11px;margin-top:2px;}
+  .chat-log{height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px;margin-bottom:12px;}
+  .msg{max-width:88%;padding:9px 12px;border-radius:10px;font-size:12.5px;line-height:1.5;}
+  .msg.bot{background:var(--panel-2);border:1px solid var(--border);align-self:flex-start;border-top-left-radius:2px;}
+  .msg.user{background:linear-gradient(135deg,var(--blue),#3567c9);color:#fff;align-self:flex-end;border-top-right-radius:2px;}
+  .chat-input{display:flex;gap:8px;}
+  .chat-input input{flex:1;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-size:12.5px;outline:none;}
+  .chat-input button{background:var(--blue);border:none;color:#fff;border-radius:8px;padding:0 16px;font-weight:600;font-size:12.5px;cursor:pointer;}
+  .quick-qs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+  .quick-qs button{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:14px;padding:5px 10px;font-size:10.8px;cursor:pointer;}
+  .quick-qs button:hover{border-color:var(--blue);color:var(--text);}
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-thumb{background:#25303e;border-radius:3px;}
+  @media(max-width:980px){.grid{grid-template-columns:1fr;}.kpis{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">TP</div>
+      <div class="brand-text"><h1>TTP-IP</h1><p>Live — backed by trained XGBoost + Isolation Forest models</p></div>
+    </div>
+    <div class="top-right">
+      <div class="pill"><span class="dot" id="connDot"></span><span id="connLabel">connecting…</span></div>
+      <div class="pill">UNIT-01 · 210 MW</div>
+    </div>
+  </div>
+
+  <div class="apibar">
+    <span>API base:</span>
+    <input id="apiBase" value="http://127.0.0.1:8000">
+    <button id="apiSave">Save</button>
+    <span id="apiNote"></span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi" style="--accent:var(--cyan)"><div class="label">Avg Equipment Health</div><div class="value" id="kpiEff">--%</div><div class="sub" id="kpiEffSub">from /health</div></div>
+    <div class="kpi" style="--accent:var(--blue)"><div class="label">Turbine RUL (model)</div><div class="value" id="kpiRul">-- d</div><div class="sub">XGBoost regression</div></div>
+    <div class="kpi" style="--accent:var(--amber)"><div class="label">Anomaly Score</div><div class="value" id="kpiAnom">--</div><div class="sub">Isolation Forest</div></div>
+    <div class="kpi" style="--accent:var(--red)"><div class="label">Active Alerts</div><div class="value" id="kpiAlerts">0</div><div class="sub" id="kpiAlertsSub">All systems nominal</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <div class="panel-head"><h2>Live Sensor Telemetry</h2><span class="tag">GET /telemetry · 1.5s</span></div>
+        <div class="chart-wrap"><canvas id="telemetryChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Digital Twin — Unified Decision Engine</h2><span class="tag">LIVE HEALTH MAP</span></div>
+        <svg id="twinSvg" viewBox="0 0 900 340" style="width:100%;height:auto;"></svg>
+        <div class="twin-legend">
+          <span><span class="swatch" style="background:var(--cyan)"></span>Healthy</span>
+          <span><span class="swatch" style="background:var(--amber)"></span>Degrading</span>
+          <span><span class="swatch" style="background:var(--red)"></span>Critical</span>
+          <span><span class="swatch" style="background:var(--blue)"></span>AI Decision Engine</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>AI Optimization Recommendation</h2><span class="tag">POST /optimize</span></div>
+        <div class="opt-row"><span class="k">Current turbine speed setpoint</span><span class="v" id="curSpeed">3000 RPM</span></div>
+        <div class="opt-row"><span class="k">AI-recommended setpoint</span><span class="v" id="recSpeed">-- RPM</span></div>
+        <div class="opt-row"><span class="k">Projected efficiency change</span><span class="v" id="effDelta">--</span></div>
+        <div class="opt-row"><span class="k">Projected bearing-wear change</span><span class="v" id="wearDelta">--</span></div>
+        <div class="slider-block">
+          <label><span>What-if: manual turbine speed override</span><span id="sliderVal">3000 RPM</span></label>
+          <input type="range" id="speedSlider" min="2850" max="3150" value="3000" step="5">
+        </div>
+        <div class="reason-box" id="reasonBox">Waiting for backend…</div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel">
+        <div class="panel-head"><h2>Predictive Maintenance</h2><span class="tag">GET /health</span></div>
+        <div id="eqList"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Root-Cause Alarm Feed</h2><span class="tag">MODEL-TRIGGERED</span></div>
+        <div id="alarmFeed" style="max-height:210px;overflow-y:auto;"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>AI Operator Assistant</h2><span class="tag">POST /assistant/ask</span></div>
+        <div class="quick-qs">
+          <button data-q="Why is turbine vibration high?">Why is vibration high?</button>
+          <button data-q="What should I do to improve efficiency?">Improve efficiency?</button>
+          <button data-q="Which equipment needs maintenance first?">Maintenance priority?</button>
+          <button data-q="Status of transformer">Transformer status</button>
+        </div>
+        <div class="chat-log" id="chatLog"></div>
+        <div class="chat-input">
+          <input id="chatInput" type="text" placeholder="Ask about plant status, faults, or recommendations…">
+          <button id="chatSend">Ask</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let API = localStorage.getItem('ttpip_api') || 'http://127.0.0.1:8000';
+document.getElementById('apiBase').value = API;
+document.getElementById('apiSave').addEventListener('click', ()=>{
+  API = document.getElementById('apiBase').value.trim();
+  localStorage.setItem('ttpip_api', API);
+  document.getElementById('apiNote').textContent = 'saved';
+  setTimeout(()=> document.getElementById('apiNote').textContent='', 1500);
+});
+
+function setConn(ok){
+  document.getElementById('connDot').className = 'dot' + (ok? '' : ' off');
+  document.getElementById('connLabel').textContent = ok ? 'live' : 'disconnected';
+}
+
+const history = { labels:[], boilerTemp:[], steamPressure:[], turbineVib:[], genLoad:[] };
+function pushHistory(r){
+  history.labels.push(r.t);
+  history.boilerTemp.push(r.boiler_temp_c);
+  history.steamPressure.push(r.steam_pressure_bar);
+  history.turbineVib.push(r.turbine_vibration_mms);
+  history.genLoad.push(r.gen_load_pct);
+  const MAX=40;
+  Object.keys(history).forEach(k=>{ if(history[k].length>MAX) history[k].shift(); });
+}
+
+const ctx = document.getElementById('telemetryChart').getContext('2d');
+const chart = new Chart(ctx,{
+  type:'line',
+  data:{ labels:[], datasets:[
+    {label:'Boiler Temp (°C/10)', data:[], borderColor:'#4c8dff', tension:.35, pointRadius:0, borderWidth:2},
+    {label:'Steam Pressure (bar)', data:[], borderColor:'#35d0ba', tension:.35, pointRadius:0, borderWidth:2},
+    {label:'Turbine Vibration (mm/s ×10)', data:[], borderColor:'#ff5c5c', tension:.35, pointRadius:0, borderWidth:2},
+    {label:'Generator Load (%)', data:[], borderColor:'#f2a93b', tension:.35, pointRadius:0, borderWidth:2, hidden:true}
+  ]},
+  options:{ animation:false, responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ labels:{ color:'#7c8a9e', font:{size:10.5}, boxWidth:10 } } },
+    scales:{ x:{ ticks:{ color:'#4a5568', font:{size:9} }, grid:{ color:'#161d28' } },
+             y:{ ticks:{ color:'#4a5568', font:{size:9} }, grid:{ color:'#161d28' } } } }
+});
+function renderChart(){
+  chart.data.labels = history.labels;
+  chart.data.datasets[0].data = history.boilerTemp.map(v=>v/10);
+  chart.data.datasets[1].data = history.steamPressure;
+  chart.data.datasets[2].data = history.turbineVib.map(v=>v*10);
+  chart.data.datasets[3].data = history.genLoad;
+  chart.update();
+}
+
+function healthColorHex(h){ if(h>80) return '#35d0ba'; if(h>55) return '#f2a93b'; return '#ff5c5c'; }
+
+const twinNodes = [
+  {id:'coal', x:40,  y:250, label:'Coal Feed', sub:'', eq:null, staticColor:'#4c8dff'},
+  {id:'boiler', x:170, y:170, label:'Boiler', sub:'', eq:'boiler'},
+  {id:'turbine', x:340, y:100, label:'Turbine', sub:'', eq:'turbine'},
+  {id:'genr', x:510, y:100, label:'Generator', sub:'', eq:'genr'},
+  {id:'transformer', x:680, y:100, label:'Transformer', sub:'', eq:'transformer'},
+  {id:'condenser', x:340, y:250, label:'Condenser', sub:'', eq:'condenser'},
+  {id:'pump', x:170, y:290, label:'Feed Pump', sub:'', eq:'pump'},
+  {id:'ai', x:450, y:280, label:'AI Decision Engine', sub:'Unified Optimizer', eq:null, staticColor:'#4c8dff', big:true}
+];
+const twinLinks = [
+  ['coal','boiler'],['boiler','turbine'],['turbine','genr'],['genr','transformer'],
+  ['turbine','condenser'],['condenser','pump'],['pump','boiler'],
+  ['boiler','ai'],['turbine','ai'],['genr','ai'],['transformer','ai'],['condenser','ai'],['pump','ai']
+];
+function buildTwinSVG(){
+  const svg = document.getElementById('twinSvg');
+  let links='';
+  twinLinks.forEach(([a,b])=>{
+    const na = twinNodes.find(n=>n.id===a), nb = twinNodes.find(n=>n.id===b);
+    const isAiLink = (a==='ai'||b==='ai');
+    links += `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="${isAiLink?'#2b3a55':'#202b38'}" stroke-width="${isAiLink?1:2}" stroke-dasharray="${isAiLink?'2,4':'0'}" />`;
+  });
+  let nodes='';
+  twinNodes.forEach(n=>{
+    const r = n.big ? 26 : 20;
+    nodes += `<g><circle cx="${n.x}" cy="${n.y}" r="${r}" fill="#0d1219" stroke="${n.staticColor||'#35d0ba'}" stroke-width="2.5" id="ring-${n.id}"/>
+      <circle cx="${n.x}" cy="${n.y}" r="4" fill="${n.staticColor||'#35d0ba'}" id="core-${n.id}"/>
+      <text x="${n.x}" y="${n.y+r+16}" text-anchor="middle" class="node-label">${n.label}</text>
+      <text x="${n.x}" y="${n.y+r+28}" text-anchor="middle" class="node-sub" id="sub-${n.id}">${n.sub}</text></g>`;
+  });
+  svg.innerHTML = links + nodes;
+}
+function updateTwinSVG(equipment){
+  twinNodes.forEach(n=>{
+    if(!n.eq || !equipment[n.eq]) return;
+    const color = healthColorHex(equipment[n.eq].health);
+    document.getElementById('ring-'+n.id)?.setAttribute('stroke', color);
+    document.getElementById('core-'+n.id)?.setAttribute('fill', color);
+  });
+}
+buildTwinSVG();
+
+function renderEquipmentList(equipment){
+  const el = document.getElementById('eqList');
+  el.innerHTML='';
+  const names = {turbine:'Turbine Bearing', boiler:'Boiler Tubes', genr:'Generator', pump:'Feed Water Pump', transformer:'Transformer', condenser:'Condenser'};
+  Object.entries(equipment).forEach(([key,eq])=>{
+    const row=document.createElement('div');
+    row.className='eq-row';
+    row.innerHTML = `<div class="eq-name">${names[key]||key}<small>Health ${eq.health.toFixed(0)}%</small></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${eq.health}%;background:${healthColorHex(eq.health)}"></div></div>
+      <div class="eq-rul">${eq.rul_days}d</div>`;
+    el.appendChild(row);
+  });
+}
+
+function renderAlarms(alarms){
+  const el = document.getElementById('alarmFeed');
+  el.innerHTML='';
+  if(!alarms || alarms.length===0){
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px 0;">No anomalies detected. All root-cause clusters nominal.</div>';
+    document.getElementById('kpiAlerts').textContent = '0';
+    document.getElementById('kpiAlertsSub').textContent = 'All systems nominal';
+    return;
+  }
+  document.getElementById('kpiAlerts').textContent = alarms.length;
+  document.getElementById('kpiAlertsSub').textContent = alarms.filter(a=>a.sev==='critical').length + ' critical';
+  alarms.forEach(a=>{
+    const div=document.createElement('div');
+    div.className='alarm';
+    const color = a.sev==='critical' ? 'var(--red)' : 'var(--amber)';
+    div.innerHTML = `<div class="sev" style="background:${color};box-shadow:0 0 6px ${color}"></div>
+      <div><div><b>${a.title}</b></div><div class="cause">${a.cause}</div></div>`;
+    el.appendChild(div);
+  });
+}
+
+let lastTurbine = null;
+async function pollTelemetryAndHealth(){
+  try{
+    const [tRes, hRes] = await Promise.all([
+      fetch(`${API}/telemetry`), fetch(`${API}/health`)
+    ]);
+    const reading = await tRes.json();
+    const healthData = await hRes.json();
+    setConn(true);
+    pushHistory(reading);
+    renderChart();
+    renderEquipmentList(healthData.equipment);
+    updateTwinSVG(healthData.equipment);
+    renderAlarms(healthData.alarms);
+    lastTurbine = healthData.equipment.turbine;
+
+    const avg = Object.values(healthData.equipment).reduce((a,e)=>a+e.health,0)/Object.keys(healthData.equipment).length;
+    document.getElementById('kpiEff').textContent = avg.toFixed(0)+'%';
+    document.getElementById('kpiRul').textContent = lastTurbine.rul_days+' d';
+    document.getElementById('kpiAnom').textContent = lastTurbine.anomaly_score;
+    document.getElementById('curSpeed').textContent = reading.speed_setpoint_rpm+' RPM';
+  }catch(e){
+    setConn(false);
+  }
+}
+
+async function pollOptimize(){
+  try{
+    const rpm = parseInt(document.getElementById('speedSlider').value);
+    const res = await fetch(`${API}/optimize`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({speed_rpm: rpm})
+    });
+    const data = await res.json();
+    document.getElementById('recSpeed').textContent = data.recommended_setpoint_rpm+' RPM';
+    document.getElementById('effDelta').textContent = (data.tradeoff_at_requested_setpoint.eff_delta_pct>=0?'+':'')+data.tradeoff_at_requested_setpoint.eff_delta_pct+'%';
+    document.getElementById('wearDelta').textContent = (data.tradeoff_at_requested_setpoint.wear_delta_pct>=0?'+':'')+data.tradeoff_at_requested_setpoint.wear_delta_pct+'%';
+    document.getElementById('reasonBox').innerHTML = data.reasoning;
+  }catch(e){ /* keep last good state */ }
+}
+
+document.getElementById('speedSlider').addEventListener('input', (e)=>{
+  document.getElementById('sliderVal').textContent = e.target.value+' RPM';
+  pollOptimize();
+});
+
+const chatLog = document.getElementById('chatLog');
+function addMsg(text, who){
+  const d=document.createElement('div');
+  d.className='msg '+who;
+  d.innerHTML=text;
+  chatLog.appendChild(d);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+async function askAssistant(q){
+  addMsg(q,'user');
+  try{
+    const res = await fetch(`${API}/assistant/ask`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({question:q})
+    });
+    const data = await res.json();
+    addMsg(data.answer,'bot');
+  }catch(e){
+    addMsg('Backend unreachable — check the API base URL above and that uvicorn is running.','bot');
+  }
+}
+document.getElementById('chatSend').addEventListener('click', ()=>{
+  const inp = document.getElementById('chatInput');
+  const val = inp.value.trim();
+  if(!val) return;
+  inp.value='';
+  askAssistant(val);
+});
+document.getElementById('chatInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter') document.getElementById('chatSend').click(); });
+document.querySelectorAll('.quick-qs button').forEach(btn=>{
+  btn.addEventListener('click', ()=> askAssistant(btn.dataset.q));
+});
+
+addMsg('TTP-IP operator assistant online — answers are grounded in live XGBoost RUL + Isolation Forest anomaly outputs.','bot');
+pollTelemetryAndHealth();
+pollOptimize();
+setInterval(pollTelemetryAndHealth, 1500);
+setInterval(pollOptimize, 4000);
+</script>
+</body>
+</html>
